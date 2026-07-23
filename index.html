@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マスターマインド</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-4">
+<h1 class="text-2xl font-bold text-center mt-4 mb-1">マスターマインド</h1>
+<p class="text-gray-400 text-center text-sm mb-4">4色のカラーコードを10回以内に当てよう</p>
+
+<div class="max-w-sm w-full">
+  <div class="flex justify-between text-sm mb-3">
+    <span>試行: <span id="attempt" class="text-yellow-400 font-bold">0</span>/10</span>
+    <button id="newBtn" class="text-xs bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded" aria-label="新しいゲーム">新ゲーム</button>
+  </div>
+
+  <!-- Color picker -->
+  <div class="bg-gray-800 rounded-xl p-4 mb-3">
+    <div class="text-xs text-gray-400 mb-2">選択する色:</div>
+    <div class="flex flex-wrap gap-2 mb-3" id="colorPicker">
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#ef4444" data-color="#ef4444" aria-label="赤"></button>
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#3b82f6" data-color="#3b82f6" aria-label="青"></button>
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#22c55e" data-color="#22c55e" aria-label="緑"></button>
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#f59e0b" data-color="#f59e0b" aria-label="黄"></button>
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#a855f7" data-color="#a855f7" aria-label="紫"></button>
+      <button class="color-pick w-9 h-9 rounded-full border-2 border-transparent" style="background:#ec4899" data-color="#ec4899" aria-label="ピンク"></button>
+    </div>
+    <div class="text-xs text-gray-400 mb-2">現在の選択（クリックで入力・右クリックで削除）:</div>
+    <div class="flex gap-2 mb-2" id="currentGuess">
+      <div class="peg-slot w-10 h-10 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center text-gray-500 text-xs cursor-pointer" data-slot="0">?</div>
+      <div class="peg-slot w-10 h-10 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center text-gray-500 text-xs cursor-pointer" data-slot="1">?</div>
+      <div class="peg-slot w-10 h-10 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center text-gray-500 text-xs cursor-pointer" data-slot="2">?</div>
+      <div class="peg-slot w-10 h-10 rounded-full bg-gray-700 border-2 border-gray-600 flex items-center justify-center text-gray-500 text-xs cursor-pointer" data-slot="3">?</div>
+    </div>
+    <button id="submitBtn" class="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-2 rounded-lg" aria-label="判定">判定！</button>
+  </div>
+
+  <!-- Legend -->
+  <div class="text-xs text-gray-500 mb-3">
+    ⚫ = 色・位置ともに正解 &nbsp; ⚪ = 色は正解・位置は違う &nbsp; × = ヒントなし
+  </div>
+
+  <!-- History -->
+  <div id="history" class="space-y-2"></div>
+
+  <div id="resultMsg" class="hidden text-center py-4">
+    <div id="resultEmoji" class="text-3xl mb-1"></div>
+    <div id="resultText" class="font-bold text-lg"></div>
+    <div class="text-sm text-gray-400 mt-1" id="answerReveal"></div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#ef4444','#3b82f6','#22c55e','#f59e0b','#a855f7','#ec4899'];
+let secret = [], guess = [null,null,null,null], selectedColor = null, attemptCount = 0, gameOver = false, activeSlot = 0;
+
+function newGame() {
+  secret = Array.from({length:4}, () => COLORS[Math.floor(Math.random()*COLORS.length)]);
+  guess = [null,null,null,null];
+  attemptCount = 0; gameOver = false; selectedColor = null; activeSlot = 0;
+  document.getElementById('attempt').textContent = 0;
+  document.getElementById('history').innerHTML = '';
+  document.getElementById('resultMsg').classList.add('hidden');
+  document.querySelectorAll('.color-pick').forEach(b => b.style.borderColor = 'transparent');
+  updateGuessDisplay();
+}
+
+function updateGuessDisplay() {
+  document.querySelectorAll('.peg-slot').forEach((slot, i) => {
+    slot.style.backgroundColor = guess[i] || '';
+    slot.style.borderColor = i === activeSlot ? '#facc15' : '#4b5563';
+    slot.textContent = guess[i] ? '' : '?';
+    slot.style.color = guess[i] ? 'transparent' : '#6b7280';
+  });
+}
+
+document.querySelectorAll('.color-pick').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (gameOver) return;
+    selectedColor = btn.dataset.color;
+    document.querySelectorAll('.color-pick').forEach(b => b.style.borderColor = 'transparent');
+    btn.style.borderColor = 'white';
+    // Auto-place in active slot
+    guess[activeSlot] = selectedColor;
+    if (activeSlot < 3) activeSlot++;
+    updateGuessDisplay();
+  });
+});
+
+document.querySelectorAll('.peg-slot').forEach(slot => {
+  slot.addEventListener('click', () => {
+    if (gameOver) return;
+    activeSlot = parseInt(slot.dataset.slot);
+    if (selectedColor) {
+      guess[activeSlot] = selectedColor;
+      if (activeSlot < 3) activeSlot++;
+    }
+    updateGuessDisplay();
+  });
+  slot.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (gameOver) return;
+    const i = parseInt(slot.dataset.slot);
+    guess[i] = null;
+    activeSlot = i;
+    updateGuessDisplay();
+  });
+});
+
+document.getElementById('submitBtn').addEventListener('click', () => {
+  if (gameOver) return;
+  if (guess.some(g => g === null)) { alert('4つの色を全て選んでください'); return; }
+  attemptCount++;
+  document.getElementById('attempt').textContent = attemptCount;
+
+  // Calculate hints
+  let blacks = 0, whites = 0;
+  const sCopy = [...secret], gCopy = [...guess];
+  for (let i = 0; i < 4; i++) {
+    if (gCopy[i] === sCopy[i]) { blacks++; sCopy[i] = null; gCopy[i] = null; }
+  }
+  for (let i = 0; i < 4; i++) {
+    if (gCopy[i] === null) continue;
+    const j = sCopy.indexOf(gCopy[i]);
+    if (j >= 0) { whites++; sCopy[j] = null; }
+  }
+
+  // Add to history
+  const hist = document.getElementById('history');
+  const row = document.createElement('div');
+  row.className = 'flex items-center gap-2 bg-gray-800 rounded-lg p-2';
+  const pegs = document.createElement('div');
+  pegs.className = 'flex gap-1';
+  guess.forEach(c => {
+    const p = document.createElement('div');
+    p.className = 'w-8 h-8 rounded-full';
+    p.style.backgroundColor = c;
+    pegs.appendChild(p);
+  });
+  const hints = document.createElement('div');
+  hints.className = 'flex flex-col gap-1 ml-2';
+  const h1 = document.createElement('div');
+  h1.className = 'flex gap-1';
+  for (let i=0;i<blacks;i++) { const s=document.createElement('span');s.textContent='⚫';h1.appendChild(s); }
+  for (let i=0;i<whites;i++) { const s=document.createElement('span');s.textContent='⚪';h1.appendChild(s); }
+  const h2 = document.createElement('div');
+  h2.className = 'text-xs text-gray-500';
+  h2.textContent = `⚫${blacks} ⚪${whites}`;
+  hints.appendChild(h2);
+  row.appendChild(pegs); row.appendChild(hints);
+  hist.insertBefore(row, hist.firstChild);
+
+  if (blacks === 4) {
+    gameOver = true;
+    document.getElementById('resultMsg').classList.remove('hidden');
+    document.getElementById('resultEmoji').textContent = '🎉';
+    document.getElementById('resultText').textContent = `${attemptCount}回で正解！`;
+    document.getElementById('answerReveal').textContent = '';
+  } else if (attemptCount >= 10) {
+    gameOver = true;
+    document.getElementById('resultMsg').classList.remove('hidden');
+    document.getElementById('resultEmoji').textContent = '😢';
+    document.getElementById('resultText').textContent = 'ゲームオーバー';
+    document.getElementById('answerReveal').textContent = '正解: ' + secret.map((c,i) => {
+      const names = {'#ef4444':'赤','#3b82f6':'青','#22c55e':'緑','#f59e0b':'黄','#a855f7':'紫','#ec4899':'ピンク'};
+      return names[c] || c;
+    }).join(' - ');
+  } else {
+    guess = [null,null,null,null]; activeSlot = 0;
+    updateGuessDisplay();
+  }
+});
+
+document.getElementById('newBtn').addEventListener('click', newGame);
+newGame();
+</script>
+</body>
+</html>
